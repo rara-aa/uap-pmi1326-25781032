@@ -1,6 +1,12 @@
 <?php
-session_start();
-$currentUser = $_SESSION['user'] ?? null;
+require_once __DIR__ . '/../api/_bootstrap.php';
+header('Content-Type: text/html; charset=utf-8');
+
+if (empty($_SESSION['user'])) {
+    header('Location: login.php');
+    exit;
+}
+$currentUser = $_SESSION['user'];
 ?>
 <!doctype html>
 <html lang="id">
@@ -25,29 +31,20 @@ $currentUser = $_SESSION['user'] ?? null;
     .aman { background: #e3f5e8; color: #1b6e32; }
     .menipis { background: #fff4d6; color: #8a5a00; }
     .habis { background: #fde2e1; color: #9e1c17; }
-    .msg { padding: 10px; border-radius: 6px; background: #eef4fa; margin-bottom: 12px; font-size: 14px; }
+    .msg { padding: 10px; border-radius: 6px; background: #eef4fa; margin-bottom: 12px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     pre { background: #1e1e1e; color: #d4d4d4; padding: 10px; border-radius: 6px; overflow: auto; font-size: 12px; }
   </style>
 </head>
 <body>
   <h2>Koperasi Kampus — Panel Kasir & AI</h2>
   <div id="notif" class="msg">
-    Status sesi: <strong id="sessionInfo"><?= $currentUser ? htmlspecialchars($currentUser['username'] . ' (' . $currentUser['role'] . ')') : 'Belum login (mode pembeli / baca saja)' ?></strong>
+    <div>Status sesi: <strong id="sessionInfo"><?= htmlspecialchars($currentUser['username'] . ' (' . $currentUser['role'] . ')') ?></strong></div>
+    <a href="logout.php" style="color:#b3261e;font-weight:bold;text-decoration:none;">Logout</a>
   </div>
 
-  <!-- 1. Login Pengurus/Penjaga -->
+  <!-- 1. Daftar & Filter Barang -->
   <div class="card">
-    <h3>1. Login Pengurus / Penjaga</h3>
-    <form id="loginForm" class="row">
-      <label>Username <input type="text" name="username" value="admin_koperasi" required></label>
-      <label>Password <input type="password" name="password" required></label>
-      <button type="submit">Login</button>
-    </form>
-  </div>
-
-  <!-- 2. Daftar & Filter Barang -->
-  <div class="card">
-    <h3>2. Daftar Barang</h3>
+    <h3>1. Daftar Barang</h3>
     <div class="row">
       <label>Cari Nama <input type="text" id="filterQ" placeholder="pulpen, buku..."></label>
       <label>Kategori
@@ -73,9 +70,9 @@ $currentUser = $_SESSION['user'] ?? null;
     </table>
   </div>
 
-  <!-- 3. Form Tambah / Edit Barang -->
+  <!-- 2. Form Tambah / Edit Barang -->
   <div class="card">
-    <h3>3. Tambah / Edit Barang</h3>
+    <h3>2. Tambah / Edit Barang</h3>
     <form id="barangForm" class="row">
       <input type="hidden" name="id" id="barangId">
       <label>Nama Barang <input type="text" name="nama_barang" id="namaBarang" required></label>
@@ -88,9 +85,9 @@ $currentUser = $_SESSION['user'] ?? null;
     </form>
   </div>
 
-  <!-- 4. Transaksi & Pembatalan -->
+  <!-- 3. Transaksi & Pembatalan -->
   <div class="card">
-    <h3>4. Keranjang Transaksi & Pembatalan</h3>
+    <h3>3. Keranjang Transaksi & Pembatalan</h3>
     <div id="keranjangList">Belum ada item dipilih.</div>
     <div style="margin-top:10px;" class="row">
       <button type="button" onclick="submitTransaksi()">Proses Transaksi (POST)</button>
@@ -100,9 +97,9 @@ $currentUser = $_SESSION['user'] ?? null;
     <pre id="trxOutput">Hasil transaksi akan tampil di sini.</pre>
   </div>
 
-  <!-- 5. Rekomendasi AI -->
+  <!-- 4. Rekomendasi AI -->
   <div class="card">
-    <h3>5. Rekomendasi Paket AI (OmniRoute)</h3>
+    <h3>4. Rekomendasi Paket AI (OmniRoute)</h3>
     <form id="aiForm" class="row">
       <label>Budget (Rp) <input type="number" id="aiBudget" value="30000" min="1" required></label>
       <label>Kebutuhan <input type="text" id="aiKebutuhan" value="kebutuhan kuliah & praktikum" required></label>
@@ -131,22 +128,10 @@ const reqJson = async (url, opts = {}) => {
   return { status: res.status, data };
 };
 
-const showNotif = (text) => { document.getElementById('notif').innerHTML = text; };
-
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const { status, data } = await reqJson(`${API}/auth/login.php`, {
-    method: 'POST',
-    body: JSON.stringify(Object.fromEntries(fd.entries())),
-  });
-  if (data.ok) {
-    document.getElementById('sessionInfo').textContent = `${data.user.username} (${data.user.role})`;
-    showNotif(`Login sukses sebagai <strong>${data.user.username}</strong>`);
-  } else {
-    showNotif(`Login gagal (${status}): ${data.message || 'error'}`);
-  }
-});
+const showNotif = (text) => {
+  document.getElementById('notif').innerHTML =
+    `<div>${text}</div><a href="logout.php" style="color:#b3261e;font-weight:bold;text-decoration:none;">Logout</a>`;
+};
 
 async function loadBarang() {
   const params = new URLSearchParams();
