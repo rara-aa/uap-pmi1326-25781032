@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $in = getJsonInput();
 $budget = (int)($in['budget'] ?? 0);
 $kebutuhan = trim((string)($in['kebutuhan'] ?? 'paket kebutuhan kuliah'));
+$forceFallback = !empty($in['disable_ai']) || (($in['mode'] ?? '') === 'fallback');
 
 if ($budget <= 0) {
     jsonResponse(400, ['ok' => false, 'message' => 'Budget harus lebih dari 0']);
@@ -67,11 +68,21 @@ $baseUrl = rtrim((string)($env['OMNI_BASE_URL'] ?? 'https://omni.ib-center.com/v
 $apiKey = trim((string)($env['OMNI_API_KEY'] ?? ''));
 $model = trim((string)($env['OMNI_MODEL'] ?? ''));
 
-if ($apiKey === '' || str_starts_with($apiKey, 'sk-...') || $apiKey === 'ISI_DARI_RUANG_UJIAN' || $model === '' || $model === '...') {
+$missingConfig = (
+    $apiKey === '' ||
+    str_starts_with($apiKey, 'sk-...') ||
+    $apiKey === 'ISI_DARI_RUANG_UJIAN' ||
+    $model === '' ||
+    $model === '...'
+);
+
+if ($forceFallback || $missingConfig) {
     jsonResponse(200, [
         'ok' => true,
         'source' => 'fallback',
-        'warning' => 'API key / model OmniRoute belum diisi; menampilkan rekomendasi manual dari stok tersedia.',
+        'warning' => $forceFallback
+            ? 'AI dimatikan (mode fallback aktif); menampilkan rekomendasi manual dari stok tersedia.'
+            : 'API key / model OmniRoute belum diisi; menampilkan rekomendasi manual dari stok tersedia.',
         'ai_text' => $manual['summary'],
         'rekomendasi' => $fallbackItems,
     ]);
